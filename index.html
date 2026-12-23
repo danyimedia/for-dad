@@ -4,48 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0F1526">
+<meta name="theme-color" content="#1B3778">
 <title>For you</title>
-<link rel="preload" as="image" href="loading.jpg">
+<link rel="preload" as="image" href="city-tall.jpg" media="(max-aspect-ratio: 3/5)">
+<link rel="preload" as="image" href="city-wide.jpg" media="not all and (max-aspect-ratio: 3/5)">
 <style>
   html,body{margin:0;height:100%;background:#0F1526;overflow:hidden}
   body{-webkit-tap-highlight-color:transparent;transition:background-color .3s linear}
   #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;overflow:hidden}
-  #stage>*{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
-  #cover{transition:opacity .35s linear}
-  #cover img,#cover canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .gone{opacity:0;pointer-events:none}
-  button{appearance:none;border:0;margin:0;background:none;color:#F8F4EA;font:500 18px "Helvetica Neue",Helvetica,Arial,sans-serif;cursor:pointer}
-  #tap{display:none;align-items:flex-end;justify-content:center;padding:0 0 12%;box-sizing:border-box;text-shadow:0 1px 12px #0F1526}
-  #tap.on{display:flex}
+  #film{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+  #city{position:fixed;inset:0;background:#1B3778;overflow:hidden;transition:transform .65s cubic-bezier(.5,0,.9,.6),opacity .4s linear .25s}
+  #city img,#city canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+  #city.gone{transform:scale(2.1);opacity:0;pointer-events:none}
+  #play{appearance:none;position:fixed;left:50%;top:81%;width:96px;height:96px;margin:-48px 0 0 -48px;padding:0;border:0;background:none;border-radius:50%;cursor:default;transition:opacity .15s linear}
+  #play svg{display:block;width:100%;height:100%;overflow:visible}
+  #disc{fill:#0F1526;transition:fill .25s linear}
+  #ring{fill:none;stroke:#F8F4EA;stroke-width:6;stroke-linecap:round;stroke-dasharray:0 100;transform:rotate(-90deg);transform-origin:50px 50px}
+  #tri{fill:#0F1526;stroke:#0F1526;stroke-width:5;stroke-linejoin:round;transform:scale(0);transform-origin:50px 50px}
+  #play.ready{cursor:pointer}
+  #play.ready #disc{fill:#F8F4EA}
+  #play.ready #tri{transform:scale(1);transition:transform .3s cubic-bezier(.3,1.7,.5,1) .1s}
+  #play.ready svg{animation:nudge 2.4s ease-in-out .8s infinite}
+  #play.ready:active svg{animation:none;transform:scale(.94)}
+  #play:focus{outline:none}
+  #play:focus-visible{outline:3px solid #FFC52E;outline-offset:5px}
+  #play.gone{opacity:0;pointer-events:none}
+  #again{appearance:none;position:absolute;left:50%;top:93.4%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;margin:0;padding:14px 21px 14px 18px;border:0;border-radius:99px;background:#1A1512;color:#FFFBF0;font:500 16px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;white-space:nowrap;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .2s linear,visibility 0s linear .2s}
+  #again.on{opacity:1;visibility:visible;transition:opacity .5s linear .9s,visibility 0s linear .9s}
+  #again:active{background:#3A2C20}
+  #again:focus-visible{outline:3px solid #FFFBF0;outline-offset:3px}
+  @keyframes nudge{0%,30%,100%{transform:scale(1)}12%{transform:scale(1.07)}}
+  @media (prefers-reduced-motion:reduce){#play.ready svg{animation:none}#city{transition:opacity .4s linear}#city.gone{transform:none}}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 </head>
 <body>
-<div id="stage">
-  <video id="film" playsinline muted preload="auto" disablepictureinpicture aria-label="A short animated film"></video>
-  <div id="cover"><img src="loading.jpg" alt=""><canvas id="snow" aria-hidden="true"></canvas></div>
-  <button id="tap">Tap to play</button>
+<div id="stage"><video id="film" playsinline muted preload="auto" disablepictureinpicture aria-label="A short animated film"></video>
+  <button id="again"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2,10 A6.8,6.8 0 1 0 5.6,4.8 M5.9,1.2 L5.4,5.1 L9.3,5.6"/></svg>Play again</button>
 </div>
+<div id="city">
+  <picture><source media="(max-aspect-ratio: 3/5)" srcset="city-tall.jpg"><img id="pic" src="city-wide.jpg" alt=""></picture>
+  <canvas id="air" aria-hidden="true"></canvas>
+</div>
+<button id="play" aria-label="Loading" disabled><svg viewBox="0 0 100 100" aria-hidden="true"><circle id="disc" cx="50" cy="50" r="47"/><circle id="ring" cx="50" cy="50" r="44" pathLength="100"/><path id="tri" d="M41,33 L69,50 L41,67Z"/></svg></button>
 <p class="sr" role="status" id="say">Loading</p>
 <script>
-const $=id=>document.getElementById(id), film=$('film'), cover=$('cover'), tap=$('tap'), MIN=1600, began=performance.now();
-// Snow over the city while the film loads
-const c=$('snow'), x=c.getContext('2d'); let on=true;
-const fit=()=>{ const r=c.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); c.width=r.width*d; c.height=r.height*d; }; fit(); addEventListener('resize',fit);
-const flakes=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:.0018+Math.random()*.0045,v:.05+Math.random()*.08,w:Math.random()*6}));
-let last=0; const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-(function fall(t){ if(!on) return; if(t-last>80||!last){ const dt=last?(t-last)/1000:0; last=t; x.clearRect(0,0,c.width,c.height); x.fillStyle='#F8F4EA';
-  for(const f of flakes){ if(!calm){ f.y+=f.v*dt; f.x+=Math.sin(t/900+f.w)*.006*dt; if(f.y>1.02){ f.y=-.02; f.x=Math.random(); } } x.beginPath(); x.arc(f.x*c.width,f.y*c.height,f.r*c.width*1.4,0,7); x.fill(); } }
-  requestAnimationFrame(fall); })(0);
-// Load the whole film first, so it never stutters
-const ready=e=>new Promise(r=>{ if(film.readyState>=3) return r(); for(const n of ['canplay','canplaythrough','loadeddata','error']) film.addEventListener(n,r,{once:true}); setTimeout(r,4000); });
-async function load(){ try{ const r=await fetch('film.mp4'); if(!r.ok) throw 0; film.src=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'})); }catch(e){ film.src='film.mp4'; } film.load(); await ready(); }
-async function start(){ try{ await film.play(); tap.classList.remove('on'); $('say').textContent='Playing'; cover.classList.add('gone'); setTimeout(()=>{ on=false; cover.style.display='none'; },500); }catch(e){ tap.classList.add('on'); } }   // battery saver can block autoplay
-film.addEventListener('timeupdate',()=>{ if(film.currentTime>film.duration-8) document.body.style.backgroundColor='#EFAA28'; });
-film.addEventListener('ended',()=>{ film.pause(); $('say').textContent='Luna Yoga, Montréal. 1 month of unlimited yoga. Unlimited in-studio, live-stream and on-demand classes.'; });
-tap.onclick=start;
-load().then(()=>setTimeout(start,Math.max(0,MIN-(performance.now()-began))));
+const $=id=>document.getElementById(id), film=$('film'), city=$('city'), play=$('play'), pic=$('pic');
+// ── the living picture: snow, blinking windows, the turning wheel. Drawn 12 times a second, like the film ──
+const c=$('air'), x=c.getContext('2d'), calm=matchMedia('(prefers-reduced-motion: reduce)').matches, INK='#0F1526', SNOW='#F8F4EA'; let on=true, V={};
+// world units of the picture (1600 x 1400); phones get the middle part, x 450..1150
+const fit=()=>{ const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,2),tall=matchMedia('(max-aspect-ratio: 3/5)').matches,x0=tall?450:0,ww=tall?700:1600,s=Math.max(w/ww,h/1400); c.width=w*d; c.height=h*d; V={w,h,d,s,ox:(w-ww*s)/2-x0*s,oy:(h-1400*s)/2};
+  play.style.top=Math.min(V.oy+1128*s,h-72)+'px'; city.style.transformOrigin=`${V.ox+677*s}px ${V.oy+700*s}px`; }; fit(); addEventListener('resize',fit);
+const lit=[[655.5,705.9,6.2,8.7],[676.3,705.9,6.2,8.7],[686.7,705.9,6.2,8.7],[655.5,722,6.2,8.7],[665.9,722,6.2,8.7],[655.5,738.1,6.2,8.7],[645.1,754.2,6.2,8.7],[676.3,754.2,6.2,8.7],[686.7,754.2,6.2,8.7],[645.1,770.3,6.2,8.7],[655.5,770.3,6.2,8.7],[645.1,786.4,6.2,8.7],[655.5,786.4,6.2,8.7],[686.7,786.4,6.2,8.7],[655.5,802.5,6.2,8.7],[686.7,802.5,6.2,8.7],[645.1,818.7,6.2,8.7],[665.9,818.7,6.2,8.7],[645.1,834.8,6.2,8.7],[665.9,834.8,6.2,8.7],[676.3,834.8,6.2,8.7],[686.7,834.8,6.2,8.7],[1127.8,683.2,6.4,7.8],[1138.5,683.2,6.4,7.8],[1127.8,726.5,6.4,7.8],[1127.8,741,6.4,7.8],[1138.5,741,6.4,7.8],[1138.5,755.4,6.4,7.8],[1117.1,769.8,6.4,7.8],[1138.5,784.3,6.4,7.8],[1117.1,798.7,6.4,7.8],[1138.5,798.7,6.4,7.8],[1138.5,813.2,6.4,7.8],[1138.5,827.6,6.4,7.8],[341.4,745.1,5.7,7.6],[350.9,745.1,5.7,7.6],[360.4,745.1,5.7,7.6],[360.4,759.1,5.7,7.6],[331.9,773.1,5.7,7.6],[360.4,801.1,5.7,7.6],[331.9,815.1,5.7,7.6],[360.4,815.1,5.7,7.6],[341.4,829.1,5.7,7.6]], blink=lit.map(b=>({b,off:Math.random()<.25,next:Math.random()*5}));
+const flakes=Array.from({length:150},(_,i)=>{ const k=i<95?0:i<135?1:2; return {x:Math.random(),y:Math.random(),r:[1.1,2,3.7][k]*(.75+Math.random()*.5),v:[.045,.085,.16][k]*(.8+Math.random()*.4),p:Math.random()*6,k}; });
+function wheel(t){ const X=1000,Y=812,R=80,a0=calm?.2:t*.22; x.lineCap='round'; x.strokeStyle=INK; x.lineWidth=6; x.beginPath(); x.moveTo(X-40,954); x.lineTo(X,Y); x.lineTo(X+40,954); x.stroke();
+  x.lineWidth=2; x.beginPath(); for(let i=0;i<12;i++){ const a=a0+i*Math.PI/6; x.moveTo(X,Y); x.lineTo(X+Math.cos(a)*R,Y+Math.sin(a)*R); } x.stroke(); x.lineWidth=5; x.beginPath(); x.arc(X,Y,R,0,7); x.stroke(); x.lineWidth=2; x.beginPath(); x.arc(X,Y,R-13,0,7); x.stroke();
+  for(let i=0;i<12;i++){ const a=a0+i*Math.PI/6,gx=X+Math.cos(a)*(R+1),gy=Y+Math.sin(a)*(R+1); x.fillStyle=INK; x.beginPath(); x.roundRect(gx-8.5,gy-3,17,17,5); x.fill(); x.fillStyle=SNOW; x.beginPath(); x.roundRect(gx-6,gy-.5,12,9,2.5); x.fill(); } x.fillStyle=INK; x.beginPath(); x.arc(X,Y,9,0,7); x.fill(); x.fillStyle=SNOW; x.beginPath(); x.arc(X,Y,4,0,7); x.fill(); }
+let last=-1;
+function air(ms){ if(!on) return; const n=Math.floor(ms/83); if(n!==last){ last=n; const t=n/12,{w,h,d,s,ox,oy}=V; x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,w,h);
+  x.setTransform(d*s,0,0,d*s,d*ox,d*oy); wheel(t); x.fillStyle=INK; for(const l of blink){ if(!calm&&t>l.next){ l.off=!l.off; l.next=t+1.5+Math.random()*7; } if(l.off) x.fillRect(l.b[0]-2,l.b[1]-2,l.b[2]+4,l.b[3]+4); }
+  x.setTransform(d,0,0,d,0,0); x.strokeStyle=SNOW; const u=Math.max(.8,Math.min(1.5,h/900)), wind=.35; for(const f of flakes){ if(w<500&&f.k===0&&f.p>4) continue; const g=calm?0:t, y=((f.y+f.v*g)%1.06)*h-.03*h, X=((((f.x+wind*f.v*g*h/w+Math.sin(g*.8+f.p)*.006)%1.1)+1.1)%1.1)*w-.05*w, L=f.k*f.r*.9*u; x.lineWidth=f.r*2*u; x.beginPath(); x.moveTo(X,y); x.lineTo(X-L*wind,y-L-.01); x.stroke(); } }
+  requestAnimationFrame(air); }
+requestAnimationFrame(air);
+// ── load the whole film first, the ring shows how far it is ──
+const ring=p=>$('ring').style.strokeDasharray=`${p>0?Math.max(1,p*100):0} 100`;
+const can=()=>new Promise(r=>{ if(film.readyState>=3) return r(); for(const n of ['canplay','canplaythrough','loadeddata','error']) film.addEventListener(n,r,{once:true}); setTimeout(r,4000); });
+async function load(){ try{ await Promise.race([pic.decode(),new Promise(r=>setTimeout(r,2500))]); }catch(e){}
+  try{ const r=await fetch('film.mp4'); if(!r.ok) throw 0; let b; if(r.body&&r.body.getReader){ const all=+r.headers.get('content-length')||9.6e6, rd=r.body.getReader(), parts=[]; let got=0; for(;;){ const {done,value}=await rd.read(); if(done) break; parts.push(value); got+=value.length; ring(Math.min(1,got/all)); } b=new Blob(parts,{type:'video/mp4'}); } else b=new Blob([await r.arrayBuffer()],{type:'video/mp4'}); film.src=URL.createObjectURL(b); }
+  catch(e){ film.src='film.mp4'; } film.load(); await can(); ring(1); }
+load().then(()=>{ play.disabled=false; play.classList.add('ready'); play.setAttribute('aria-label','Play'); $('say').textContent='Ready to play'; });
+// ── play: fly towards the tower while the film starts ──
+play.onclick=async()=>{ try{ await film.play(); }catch(e){ return; } play.classList.add('gone'); city.classList.add('gone'); $('say').textContent='Playing'; document.querySelector('meta[name=theme-color]').content='#0F1526'; setTimeout(()=>{ on=false; city.remove(); play.remove(); },750); };
+film.addEventListener('timeupdate',()=>{ document.body.style.backgroundColor=film.currentTime>film.duration-8?'#EFAA28':'#0F1526'; });
+film.addEventListener('ended',()=>{ film.pause(); $('say').textContent='Luna Yoga, Montréal. 1 month of unlimited yoga. Unlimited in-studio, live-stream and on-demand classes.'; $('again').classList.add('on'); });
+$('again').onclick=async()=>{ $('again').classList.remove('on'); $('again').blur(); film.currentTime=0; try{ await film.play(); $('say').textContent='Playing'; }catch(e){ $('again').classList.add('on'); } };
 </script>
 </body>
 </html>
