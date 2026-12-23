@@ -5,12 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F1526">
-<title>Almost ready</title>
+<title>For you</title>
+<link rel="preload" as="image" href="loading.jpg">
 <style>
-  html,body{margin:0;height:100%;background:#0F1526;color:#F8F4EA;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-  body{display:grid;place-items:center;min-height:100svh}
-  p{margin:0;font-size:22px;letter-spacing:.02em}
+  html,body{margin:0;height:100%;background:#0F1526;overflow:hidden}
+  body{-webkit-tap-highlight-color:transparent;transition:background-color .3s linear}
+  #stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;overflow:hidden}
+  #stage>*{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+  #cover{transition:opacity .35s linear}
+  #cover img,#cover canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .gone{opacity:0;pointer-events:none}
+  button{appearance:none;border:0;margin:0;background:none;color:#F8F4EA;font:500 18px "Helvetica Neue",Helvetica,Arial,sans-serif;cursor:pointer}
+  #tap{display:none;align-items:flex-end;justify-content:center;padding:0 0 12%;box-sizing:border-box;text-shadow:0 1px 12px #0F1526}
+  #tap.on{display:flex}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 </head>
-<body><p>Almost ready.</p></body>
+<body>
+<div id="stage">
+  <video id="film" playsinline muted preload="auto" disablepictureinpicture aria-label="A short animated film"></video>
+  <div id="cover"><img src="loading.jpg" alt=""><canvas id="snow" aria-hidden="true"></canvas></div>
+  <button id="tap">Tap to play</button>
+</div>
+<p class="sr" role="status" id="say">Loading</p>
+<script>
+const $=id=>document.getElementById(id), film=$('film'), cover=$('cover'), tap=$('tap'), MIN=1600, began=performance.now();
+// Snow over the city while the film loads
+const c=$('snow'), x=c.getContext('2d'); let on=true;
+const fit=()=>{ const r=c.getBoundingClientRect(), d=Math.min(devicePixelRatio||1,2); c.width=r.width*d; c.height=r.height*d; }; fit(); addEventListener('resize',fit);
+const flakes=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:.0018+Math.random()*.0045,v:.05+Math.random()*.08,w:Math.random()*6}));
+let last=0; const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+(function fall(t){ if(!on) return; if(t-last>80||!last){ const dt=last?(t-last)/1000:0; last=t; x.clearRect(0,0,c.width,c.height); x.fillStyle='#F8F4EA';
+  for(const f of flakes){ if(!calm){ f.y+=f.v*dt; f.x+=Math.sin(t/900+f.w)*.006*dt; if(f.y>1.02){ f.y=-.02; f.x=Math.random(); } } x.beginPath(); x.arc(f.x*c.width,f.y*c.height,f.r*c.width*1.4,0,7); x.fill(); } }
+  requestAnimationFrame(fall); })(0);
+// Load the whole film first, so it never stutters
+const ready=e=>new Promise(r=>{ if(film.readyState>=3) return r(); for(const n of ['canplay','canplaythrough','loadeddata','error']) film.addEventListener(n,r,{once:true}); setTimeout(r,4000); });
+async function load(){ try{ const r=await fetch('film.mp4'); if(!r.ok) throw 0; film.src=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'})); }catch(e){ film.src='film.mp4'; } film.load(); await ready(); }
+async function start(){ try{ await film.play(); tap.classList.remove('on'); $('say').textContent='Playing'; cover.classList.add('gone'); setTimeout(()=>{ on=false; cover.style.display='none'; },500); }catch(e){ tap.classList.add('on'); } }   // battery saver can block autoplay
+film.addEventListener('timeupdate',()=>{ if(film.currentTime>film.duration-8) document.body.style.backgroundColor='#EFAA28'; });
+film.addEventListener('ended',()=>{ film.pause(); $('say').textContent='Luna Yoga, Montréal. 1 month of unlimited yoga. Unlimited in-studio, live-stream and on-demand classes.'; });
+tap.onclick=start;
+load().then(()=>setTimeout(start,Math.max(0,MIN-(performance.now()-began))));
+</script>
+</body>
 </html>
